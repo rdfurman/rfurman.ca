@@ -184,28 +184,48 @@ all gated on `graphqlTypegen` in `gatsby-config.js` (build.js also requires
 merges this repo's own schema/queries. Re-check after Gatsby bumps its
 `@graphql-codegen` deps.
 
-### `decode-uri-component` (moderate, exponential decoding DoS, GHSA-vcc3-ghjq-m6fr)
-Fixed only in 0.5.0, which is ESM-only (`type: module`), while the consumer
-`query-string@6.14.1` (via `gatsby-remark-images`) does
+### `decode-uri-component` (moderate GHSA-vcc3-ghjq-m6fr alert #266 + high GHSA-qr28-fpjm-wq7f alert #322, decoding DoS)
+Fixed only in 0.5.0 / 0.5.1, both ESM-only (`type: module`, no 0.2.x backport),
+while the consumer `query-string@6.14.1` (via `gatsby-remark-images`) does
 `require('decode-uri-component')` and calls the result as a function — an
-override breaks it. **Unreachable:** `gatsby-remark-images` only runs
+override breaks it (even Node 24's `require(esm)` returns a namespace object,
+not a function). **Unreachable:** `gatsby-remark-images` only runs
 `queryString.parseUrl()` on image URLs in this repo's own markdown at build
 time. Re-check after `gatsby-remark-images` moves off `query-string` 6.x.
+
+### `glob` (medium, absolute `ignore` bypass with braces in root/cwd, GHSA-c6wh-w8c3-cv3g, alert #324)
+Fixed only in 14.0.6+ (no 7.x backport). Every consumer is on `glob@7.2.3` and
+its callback API — `rimraf@3` calls `glob(p, opts, cb)`, plus `gatsby-page-utils`,
+`@ardatan/relay-compiler`, `@sigmacomputing/babel-plugin-lodash`,
+`fork-ts-checker-webpack-plugin` — and glob ≥9 removed callbacks, so an override
+breaks them. **Not exploitable here:** the bug only triggers when the `root`/`cwd`
+path contains `{}` braces; neither the local checkout nor CI's
+`/home/runner/work/rfurman.ca/...` does, and all globs run over this repo's own
+files at build time. Re-check after Gatsby's deps move to glob ≥14.0.6.
+
+### `css-what` (moderate ×3, GHSA-4x64-245j-54h4 / -2xp8-p559-r942 / -9j36-46c5-8qff) — npm audit only
+Dependabot hasn't raised these (as of Dec 2026); `npm audit` does. Fixed only in
+8.1.0, which is ESM-only (`type: module`, no `require` export, no 6.x/7.x
+backport), while `css-select@4`/`@5` do `require("css-what")` — DO NOT override.
+**Unreachable:** css-what only parses selectors coming from build tooling
+(`svgo@2`, `cheerio-select`, `renderkid`, `node-html-parser`) over this repo's own
+content. Re-check after `css-select` moves to css-what ≥8.1.0.
 
 ### `webpack-dev-middleware` (high, path traversal, GHSA-g84c-rxfj-3j2c, alert #320)
 Fixed in 7.4.6 / 8.3.0 (no 5.x backport); Gatsby declares `^5.3.4`. **Not
 exploitable here:** the flaw needs a `publicPath` *without* a trailing slash,
 and Gatsby always passes `withTrailingSlash(publicPath)` (or `/`) from
 `utils/webpack.config.js` — the advisory's own workaround. Dev-server only
-(`gatsby develop`), never in the production build.
+(`gatsby develop`), never in the production build. As of Dec 2026 GitHub
+withdrew alert #320 (API returns 410) even though the advisory itself is still
+live, so Dependabot no longer lists it but `npm audit` still flags it.
 
-### `deepmerge` (low, prototype poisoning, GHSA-gcqx-w48m-w2h4, alert #321)
-No patched release exists (4.3.1 is latest). Used by `gatsby` and
-`gatsby-plugin-mdx` to merge their own config objects. Re-check when a fix ships.
-
-### Withdrawn advisories (`braces` GHSA-vfj7-8cjw-p6xm, `sprintf-js` GHSA-hp3w-g68c-fv3c)
-GitHub withdrew these in Oct 2026; Dependabot auto-closed the alerts on its next
-rescan. Nothing to fix — ignore withdrawn advisories (dismiss if they linger).
+### Withdrawn advisories (`braces` GHSA-vfj7-8cjw-p6xm, `sprintf-js` GHSA-hp3w-g68c-fv3c, `deepmerge` GHSA-gcqx-w48m-w2h4)
+GitHub withdrew braces/sprintf-js in Oct 2026 and deepmerge (alert #321) on
+2026-11-16; Dependabot auto-closed the alerts on its next rescan. Nothing to
+fix — ignore withdrawn advisories (dismiss if they linger). A 410 "alert has
+been withdrawn" from the alerts API does **not** prove the advisory was
+withdrawn — confirm with `gh api /advisories/<GHSA-id> --jq .withdrawn_at`.
 
 To close any of these alerts without an upstream fix: `gh api --method PATCH
 repos/{owner}/{repo}/dependabot/alerts/<n> -f state=dismissed -f
