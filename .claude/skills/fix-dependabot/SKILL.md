@@ -203,22 +203,21 @@ path contains `{}` braces; neither the local checkout nor CI's
 `/home/runner/work/rfurman.ca/...` does, and all globs run over this repo's own
 files at build time. Re-check after Gatsby's deps move to glob ≥14.0.6.
 
-### `css-what` (moderate ×3, GHSA-4x64-245j-54h4 / -2xp8-p559-r942 / -9j36-46c5-8qff) — npm audit only
-Dependabot hasn't raised these (as of Dec 2026); `npm audit` does. Fixed only in
-8.1.0, which is ESM-only (`type: module`, no `require` export, no 6.x/7.x
+### `css-what` (moderate ×3, GHSA-4x64-245j-54h4 / -2xp8-p559-r942 / -9j36-46c5-8qff, alerts #329–#331)
+Fixed only in 8.1.0, which is ESM-only (`type: module`, no `require` export, no 6.x/7.x
 backport), while `css-select@4`/`@5` do `require("css-what")` — DO NOT override.
 **Unreachable:** css-what only parses selectors coming from build tooling
 (`svgo@2`, `cheerio-select`, `renderkid`, `node-html-parser`) over this repo's own
 content. Re-check after `css-select` moves to css-what ≥8.1.0.
 
-### `webpack-dev-middleware` (high, path traversal, GHSA-g84c-rxfj-3j2c, alert #320)
+### `webpack-dev-middleware` (high, path traversal, GHSA-g84c-rxfj-3j2c, alert #328)
 Fixed in 7.4.6 / 8.3.0 (no 5.x backport); Gatsby declares `^5.3.4`. **Not
 exploitable here:** the flaw needs a `publicPath` *without* a trailing slash,
 and Gatsby always passes `withTrailingSlash(publicPath)` (or `/`) from
 `utils/webpack.config.js` — the advisory's own workaround. Dev-server only
-(`gatsby develop`), never in the production build. As of Dec 2026 GitHub
-withdrew alert #320 (API returns 410) even though the advisory itself is still
-live, so Dependabot no longer lists it but `npm audit` still flags it.
+(`gatsby develop`), never in the production build. (In Dec 2026 GitHub withdrew
+the original alert #320 after the advisory was updated, and the next rescan
+re-raised it as #328. Alert numbers can churn like this.)
 
 ### Withdrawn advisories (`braces` GHSA-vfj7-8cjw-p6xm, `sprintf-js` GHSA-hp3w-g68c-fv3c, `deepmerge` GHSA-gcqx-w48m-w2h4)
 GitHub withdrew braces/sprintf-js in Oct 2026 and deepmerge (alert #321) on
